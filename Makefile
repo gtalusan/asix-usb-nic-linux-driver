@@ -1,11 +1,19 @@
 TARGET	= ax_usb_nic
-KDIR	:= /lib/modules/$(shell uname -r)/build
+KDIR	?= /lib/modules/$(shell uname -r)/build
 PWD	= $(shell pwd)
 RULE_FILE = 50-ax_usb_nic.rules
 RULE_PATH = /etc/udev/rules.d/
 
 BLACKLIST_FILE = ax_usb_nic_blacklist.conf
 BLACKLIST_PATH = /etc/modprobe.d/
+
+# Keep DKMS_VERSION in sync with DRIVER_VERSION in ax_main.h.
+DKMS_NAME = ax-usb-nic
+DKMS_VERSION = 4.1.0
+DKMS_SRC = /usr/src/$(DKMS_NAME)-$(DKMS_VERSION)
+DKMS_FILES = Makefile dkms.conf ax_main.c ax_main.h ax88179_178a.c ax88179_178a.h \
+	ax88179a_772d.c ax88179a_772d.h ax_ptp.c ax_ptp.h ax_config.h ax_ioctl.h
+KVER ?= $(shell uname -r)
 
 obj-m := $(TARGET).o
 $(TARGET)-objs := ax_main.o ax88179_178a.o ax88179a_772d.o ax_ptp.o
@@ -38,6 +46,17 @@ install_all:
 	install --group=root --owner=root --mode=0644 $(BLACKLIST_FILE) $(BLACKLIST_PATH)
 	depmod -a
 
+dkms-install:
+	install -d $(DKMS_SRC)
+	install -m 0644 $(DKMS_FILES) $(DKMS_SRC)
+	dkms add $(DKMS_SRC)
+	dkms build $(DKMS_NAME)/$(DKMS_VERSION) -k $(KVER)
+	dkms install $(DKMS_NAME)/$(DKMS_VERSION) -k $(KVER)
+
+dkms-uninstall:
+	dkms remove $(DKMS_NAME)/$(DKMS_VERSION) --all
+	rm -rf $(DKMS_SRC)
+
 uninstall:
 ifneq (,$(wildcard /lib/modules/$(shell uname -r)/$(MDIR)/$(TARGET).ko))
 	rm -f /lib/modules/$(shell uname -r)/$(MDIR)/$(TARGET).ko
@@ -60,4 +79,6 @@ udev_install:
 	install --group=root --owner=root --mode=0644 $(RULE_FILE) $(RULE_PATH)
 
 blacklist_install:
-	install --group=root --owner=root --mode=0644 $(BLACKLIST_FILE) $(BLACKLIST_PATH) 
+	install --group=root --owner=root --mode=0644 $(BLACKLIST_FILE) $(BLACKLIST_PATH)
+
+.PHONY: all install install_all uninstall clean udev_install blacklist_install dkms-install dkms-uninstall

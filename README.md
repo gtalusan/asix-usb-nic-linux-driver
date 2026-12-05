@@ -79,6 +79,39 @@ sudo make blacklist_install  # blacklist the in-box ax88179_178a driver (reboot 
 sudo make install_all        # install driver + all configuration files
 ```
 
+## DKMS
+
+The repository ships `dkms.conf`, so DKMS can rebuild the out-of-tree module
+automatically whenever a new kernel is installed. This is recommended for
+AX88179B systems, where the in-box `ax88179_178a` driver does not work.
+
+```sh
+sudo apt install dkms
+sudo make dkms-install                        # running kernel
+sudo make dkms-install KVER=7.0.0-44-generic  # specific installed kernel
+dkms status
+```
+
+`dkms.conf` overrides `KDIR` with the target kernel's build directory. Without
+that, the Makefile default (`/lib/modules/$(uname -r)/build`) would build against
+the running kernel during a kernel upgrade.
+
+DKMS manages only the module. Install the udev rule and blacklist separately:
+
+```sh
+sudo make udev_install blacklist_install
+```
+
+To have the module available in the initramfs (useful when a bond or network
+configuration needs it early), add it once and regenerate:
+
+```sh
+grep -qxF ax_usb_nic /etc/initramfs-tools/modules || echo ax_usb_nic | sudo tee -a /etc/initramfs-tools/modules
+sudo update-initramfs -u -k $(uname -r)
+```
+
+Use `sudo make dkms-uninstall` to remove the DKMS registration and sources.
+
 ### Manual load
 
 ```sh
